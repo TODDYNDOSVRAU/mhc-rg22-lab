@@ -23,6 +23,7 @@ import {
   createAllBoards,
   isBoardVisibleInPath,
   type BuiltBoardInstance,
+  type Upgrade3DRefs,
 } from '../three/buildBoards';
 import { buildSonyChassis, type ChassisAssembly } from '../three/chassis';
 import {
@@ -34,6 +35,7 @@ import {
 interface Board3DViewProps {
   activePath: PathId;
   theme: 'dark' | 'light';
+  enabledMods: string[];
   selectedBoardId: string | null;
   selectedHarnessId: string | null;
   onSelectBoard: (board: BoardSpec) => void;
@@ -53,6 +55,7 @@ const DOMAIN_LABELS: Record<SignalDomain, string> = {
 export const Board3DView: React.FC<Board3DViewProps> = ({
   activePath,
   theme,
+  enabledMods,
   selectedBoardId,
   selectedHarnessId,
   onSelectBoard,
@@ -60,7 +63,7 @@ export const Board3DView: React.FC<Board3DViewProps> = ({
 }) => {
   const mountRef = useRef<HTMLDivElement>(null);
   const [layoutMode, setLayoutMode] = useState<LayoutMode>('chassis');
-  const [showGhostRemoved, setShowGhostRemoved] = useState(true);
+  const [showGhostRemoved, setShowGhostRemoved] = useState(false);
   const [showChassis, setShowChassis] = useState(true);
   const [showLabels, setShowLabels] = useState(true);
   const [cameraPreset, setCameraPreset] = useState<'overview' | 'power' | 'esp32' | 'top'>('overview');
@@ -69,6 +72,7 @@ export const Board3DView: React.FC<Board3DViewProps> = ({
     camera: THREE.PerspectiveCamera;
     controls: OrbitControls;
     boards: Map<string, BuiltBoardInstance>;
+    upgrades: Upgrade3DRefs;
     chassis: ChassisAssembly;
     harnessGroup: THREE.Group;
     pulses: BuiltPulses[];
@@ -77,7 +81,6 @@ export const Board3DView: React.FC<Board3DViewProps> = ({
     benchMat: THREE.Mesh;
   } | null>(null);
 
-  // Initialize Millimetre-Scale PBR Studio Scene
   useEffect(() => {
     const container = mountRef.current;
     if (!container) return;
@@ -91,7 +94,7 @@ export const Board3DView: React.FC<Board3DViewProps> = ({
       2,
       3000
     );
-    camera.position.set(360, 270, 390);
+    camera.position.set(350, 255, 370);
 
     const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
@@ -99,7 +102,7 @@ export const Board3DView: React.FC<Board3DViewProps> = ({
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.06;
+    renderer.toneMappingExposure = 1.08;
     container.appendChild(renderer.domElement);
 
     const pmrem = new THREE.PMREMGenerator(renderer);
@@ -109,15 +112,15 @@ export const Board3DView: React.FC<Board3DViewProps> = ({
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true;
     controls.dampingFactor = 0.08;
-    controls.minDistance = 85;
+    controls.minDistance = 80;
     controls.maxDistance = 1100;
     controls.maxPolarAngle = Math.PI * 0.49;
     controls.target.set(0, 50, 10);
 
-    const hemi = new THREE.HemisphereLight(0xf2f2f0, 0x18181b, 0.55);
+    const hemi = new THREE.HemisphereLight(0xf2f2f0, 0x18181b, 0.58);
     scene.add(hemi);
 
-    const keyLight = new THREE.DirectionalLight(0xfffaf0, 1.45);
+    const keyLight = new THREE.DirectionalLight(0xfffaf0, 1.48);
     keyLight.position.set(350, 580, 380);
     keyLight.castShadow = true;
     keyLight.shadow.mapSize.set(2048, 2048);
@@ -154,7 +157,7 @@ export const Board3DView: React.FC<Board3DViewProps> = ({
     const chassis = buildSonyChassis();
     scene.add(chassis.root);
 
-    const boards = createAllBoards(BOARDS, theme === 'dark');
+    const { boards, upgrades } = createAllBoards(BOARDS, theme === 'dark');
     const targetPositions = new Map<string, THREE.Vector3>();
     boards.forEach((b, id) => {
       scene.add(b.group);
@@ -168,6 +171,7 @@ export const Board3DView: React.FC<Board3DViewProps> = ({
       camera,
       controls,
       boards,
+      upgrades,
       chassis,
       harnessGroup,
       pulses: [] as BuiltPulses[],
@@ -236,6 +240,11 @@ export const Board3DView: React.FC<Board3DViewProps> = ({
         if (tgt) b.group.position.lerp(tgt, 0.14);
       });
 
+      // Spin the 12V PWM cooling fan smoothly when active
+      if (upgrades.fanGroup?.visible && upgrades.fanRotor) {
+        upgrades.fanRotor.rotation.z -= 0.18;
+      }
+
       stateObj.pulses.forEach((p) => {
         p.t = (p.t + p.speed) % 1;
         p.mesh.position.copy(p.curve.getPointAt(p.t));
@@ -272,7 +281,7 @@ export const Board3DView: React.FC<Board3DViewProps> = ({
     const s = sceneRef.current;
     if (!s) return;
     if (cameraPreset === 'overview') {
-      s.camera.position.set(360, 270, 390);
+      s.camera.position.set(350, 255, 370);
       s.controls.target.set(0, 50, 10);
     } else if (cameraPreset === 'power') {
       s.camera.position.set(165, 135, 115);
@@ -294,6 +303,17 @@ export const Board3DView: React.FC<Board3DViewProps> = ({
     s.chassis.shell.visible = showChassis && layoutMode === 'chassis';
     s.chassis.mechanics.visible = showChassis && activePath === 'original' && layoutMode === 'chassis';
     s.chassis.compactOutline.visible = showChassis && layoutMode === 'compact' && activePath !== 'original';
+
+    // Sync live 3D visual upgrades
+    const hasFan = enabledMods.includes('pwm_thermal') && activePath !== 'original';
+    const hasRecap = enabledMods.includes('recap_psu');
+    const hasOpamp = enabledMods.includes('opamp_swap') && activePath !== 'level3';
+    const hasStarGnd = enabledMods.includes('star_ground');
+
+    if (s.upgrades.fanGroup) s.upgrades.fanGroup.visible = hasFan;
+    if (s.upgrades.stockCapsGroup) s.upgrades.stockCapsGroup.visible = !hasRecap;
+    if (s.upgrades.recapGroup) s.upgrades.recapGroup.visible = hasRecap;
+    if (s.upgrades.opampUpgradeGroup) s.upgrades.opampUpgradeGroup.visible = hasOpamp;
 
     BOARDS.forEach((spec) => {
       const inst = s.boards.get(spec.id);
@@ -338,8 +358,8 @@ export const Board3DView: React.FC<Board3DViewProps> = ({
     });
 
     const activeHarnesses = HARNESSES.filter((h) => h.activePaths.includes(activePath));
-    s.pulses = rebuildHarnesses(s.harnessGroup, s.boards, activeHarnesses, selectedHarnessId);
-  }, [activePath, layoutMode, showGhostRemoved, showChassis, showLabels, selectedBoardId, selectedHarnessId]);
+    s.pulses = rebuildHarnesses(s.harnessGroup, s.boards, activeHarnesses, selectedHarnessId, hasStarGnd);
+  }, [activePath, layoutMode, showGhostRemoved, showChassis, showLabels, selectedBoardId, selectedHarnessId, enabledMods]);
 
   const activeHarnesses = HARNESSES.filter((h) => h.activePaths.includes(activePath));
 
@@ -351,8 +371,8 @@ export const Board3DView: React.FC<Board3DViewProps> = ({
       <div
         style={{
           position: 'absolute',
-          top: 16,
-          left: 16,
+          top: 14,
+          left: 14,
           display: 'flex',
           flexWrap: 'wrap',
           gap: 8,
@@ -450,7 +470,7 @@ export const Board3DView: React.FC<Board3DViewProps> = ({
           }}
         >
           <Shield size={14} />
-          Gabinete &amp; Mecânica
+          Gabinete
         </button>
 
         <button
@@ -470,7 +490,7 @@ export const Board3DView: React.FC<Board3DViewProps> = ({
           }}
         >
           {showGhostRemoved ? <Eye size={14} /> : <EyeOff size={14} />}
-          Removidas (Fantasma)
+          Removidas
         </button>
 
         <button
@@ -507,10 +527,10 @@ export const Board3DView: React.FC<Board3DViewProps> = ({
       <div
         style={{
           position: 'absolute',
-          bottom: 16,
-          left: 16,
+          bottom: 14,
+          left: 14,
           width: 316,
-          maxHeight: 230,
+          maxHeight: 220,
           overflowY: 'auto',
           padding: 12,
           borderRadius: 'var(--radius-md)',
@@ -525,9 +545,9 @@ export const Board3DView: React.FC<Board3DViewProps> = ({
       >
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
           <span className="inspector-section-title" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-            <Cable size={12} /> Chicotes Conector-a-Conector ({activeHarnesses.length})
+            <Cable size={12} /> Fios &amp; Conectores Exatos ({activeHarnesses.length})
           </span>
-          <span style={{ fontSize: 10.5, color: 'var(--text-tertiary)' }}>Clique para destacar</span>
+          <span style={{ fontSize: 10.5, color: 'var(--text-tertiary)' }}>Clique p/ focar</span>
         </div>
 
         {activeHarnesses.map((h) => {
@@ -549,15 +569,7 @@ export const Board3DView: React.FC<Board3DViewProps> = ({
                 fontSize: 11.5,
               }}
             >
-              <span
-                style={{
-                  width: 8,
-                  height: 8,
-                  borderRadius: '50%',
-                  background: hexStr,
-                  flexShrink: 0,
-                }}
-              />
+              <span style={{ width: 8, height: 8, borderRadius: '50%', background: hexStr, flexShrink: 0 }} />
               <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                 {h.label}
               </span>
@@ -573,8 +585,8 @@ export const Board3DView: React.FC<Board3DViewProps> = ({
       <div
         style={{
           position: 'absolute',
-          bottom: 16,
-          right: 16,
+          bottom: 14,
+          right: 14,
           padding: '10px 12px',
           borderRadius: 'var(--radius-md)',
           background: 'var(--material-panel)',
@@ -588,18 +600,11 @@ export const Board3DView: React.FC<Board3DViewProps> = ({
         }}
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: 6, color: 'var(--text-secondary)', marginBottom: 2 }}>
-          <Box size={12} /> Escala real mm · PBR · Pinos exatos
+          <Box size={12} /> 3D Reativo aos Upgrades · Escala mm
         </div>
         {(Object.keys(DOMAIN_LABELS) as SignalDomain[]).map((d) => (
           <div key={d} style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-            <span
-              style={{
-                width: 8,
-                height: 8,
-                borderRadius: '50%',
-                background: `#${DOMAIN_HEX[d].toString(16).padStart(6, '0')}`,
-              }}
-            />
+            <span style={{ width: 8, height: 8, borderRadius: '50%', background: `#${DOMAIN_HEX[d].toString(16).padStart(6, '0')}` }} />
             <span style={{ color: 'var(--text-secondary)' }}>{DOMAIN_LABELS[d]}</span>
           </div>
         ))}

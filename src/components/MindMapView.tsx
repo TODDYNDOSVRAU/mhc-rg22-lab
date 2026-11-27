@@ -1,8 +1,12 @@
 import React, { useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
+  ArrowRight,
+  CheckCircle2,
+  Compass,
   Maximize2,
   Minus,
+  Network,
   Plus,
   RotateCcw,
   Search,
@@ -15,13 +19,15 @@ import {
   type MindCategory,
   type MindNode,
 } from '../data/mindMapData';
-import type { PathId } from '../data/rg22Data';
+import { PATH_PROFILES, type PathId } from '../data/rg22Data';
+import type { MainTab } from './InspectorPanel';
 
 interface MindMapViewProps {
   activePath: PathId;
   selectedNodeId: string | null;
   onSelectNode: (node: MindNode) => void;
   onSelectPath: (path: PathId) => void;
+  onNavigateTab: (tab: MainTab) => void;
 }
 
 const CAT_COLORS: Record<MindCategory, string> = {
@@ -40,7 +46,9 @@ export const MindMapView: React.FC<MindMapViewProps> = ({
   selectedNodeId,
   onSelectNode,
   onSelectPath,
+  onNavigateTab,
 }) => {
+  const [viewMode, setViewMode] = useState<'guided' | 'canvas'>('guided');
   const containerRef = useRef<HTMLDivElement>(null);
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const [zoom, setZoom] = useState(0.76);
@@ -82,13 +90,10 @@ export const MindMapView: React.FC<MindMapViewProps> = ({
 
   const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
     if (!dragging) return;
-    const dx = e.clientX - dragStart.current.x;
-    const dy = e.clientY - dragStart.current.y;
-    setPan({ x: dragStart.current.panX + dx, y: dragStart.current.panY + dy });
-  };
-
-  const handlePointerUp = () => {
-    setDragging(false);
+    setPan({
+      x: dragStart.current.panX + (e.clientX - dragStart.current.x),
+      y: dragStart.current.panY + (e.clientY - dragStart.current.y),
+    });
   };
 
   const handleWheel = (e: React.WheelEvent<HTMLDivElement>) => {
@@ -102,17 +107,224 @@ export const MindMapView: React.FC<MindMapViewProps> = ({
     setZoom(0.76);
   };
 
-  const focusNode = (node: MindNode) => {
-    onSelectNode(node);
-    setPan({ x: -node.x * zoom, y: -node.y * zoom });
-  };
+  // --- GUIDED SIMPLE OVERVIEW (Easy & Fast to Read in 5 Seconds) ---
+  if (viewMode === 'guided') {
+    const comparePaths: { id: PathId; tag: string; headline: string; simpleDesc: string; difficulty: string }[] = [
+      {
+        id: 'level1',
+        tag: 'Mais Fácil · 7 placas',
+        headline: 'Nível 1 · Smart Receiver',
+        simpleDesc: 'Tira só o CD e o Tape. Mantém o painel original com display VFD e o ESP32 manda comando por infravermelho.',
+        difficulty: 'Baixa (sem cortar trilhas)',
+      },
+      {
+        id: 'level2',
+        tag: 'RECOMENDADO · 4 placas',
+        headline: 'Nível 2 · ESP32 Nativo',
+        simpleDesc: 'Tira 10 placas (incluindo o painel antigo). O ESP32 fala direto em 3,3 V com o BD3873FS e mantém toda a proteção original.',
+        difficulty: 'Média (melhor custo × benefício)',
+      },
+      {
+        id: 'level3',
+        tag: 'Menor de Todos · 3 placas',
+        headline: 'Nível 3 · Amp Puro',
+        simpleDesc: 'Fica só transformador + placa de potência STK402-070S. Obrigatório comprar placa externa UPC1237 para não queimar caixas.',
+        difficulty: 'Alta (exige proteção DC externa)',
+      },
+    ];
 
+    const topicCards = MIND_NODES.filter((n) => n.parentId === 'root' || n.id === 'b_bancada');
+
+    return (
+      <div className="scroll-stage">
+        <div className="scroll-container">
+          {/* Header with Simple / Spatial Canvas Toggle */}
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12 }}>
+            <div>
+              <h2 className="display" style={{ fontSize: 22, fontWeight: 700 }}>
+                Entenda o Sony MHC-RG22 em 1 Minuto
+              </h2>
+              <p style={{ fontSize: 13, color: 'var(--text-secondary)', marginTop: 2 }}>
+                Resumo direto do que temos, qual caminho escolher e o que fazer agora — sem jargão escondido.
+              </p>
+            </div>
+            <div className="segmented-control">
+              <button className="seg-btn active" onClick={() => setViewMode('guided')}>
+                <Compass size={14} /> Resumo Fácil
+              </button>
+              <button className="seg-btn" onClick={() => setViewMode('canvas')}>
+                <Network size={14} /> Mapa Espacial (Nós)
+              </button>
+            </div>
+          </div>
+
+          {/* Step 1: 4 Simple Blocks of What We Have */}
+          <section className="glass-card">
+            <div className="card-header">
+              <div>
+                <h3 className="card-title">1. O que existe dentro do aparelho (14 placas → só 4 importam)</h3>
+                <p className="card-subtitle">Você pode jogar fora mais de 70% do volume sem perder qualidade de som</p>
+              </div>
+              <button
+                onClick={() => onNavigateTab('3d')}
+                className="badge badge-accent"
+                style={{ cursor: 'pointer', padding: '6px 12px', fontSize: 12 }}
+              >
+                Ver tudo no 3D <ArrowRight size={13} />
+              </button>
+            </div>
+
+            <div className="grid-4">
+              <div className="metric-tile">
+                <span className="badge badge-ok" style={{ width: 'fit-content' }}>SEMPRE FICA</span>
+                <span style={{ fontWeight: 600, fontSize: 13.5, marginTop: 4 }}>Energia + Amplificador</span>
+                <span className="m-sub">3 placas: SUB TRANS, TRANS (T911) e POWER (STK402-070S, 40+40 W limpos).</span>
+              </div>
+              <div className="metric-tile">
+                <span className="badge badge-accent" style={{ width: 'fit-content' }}>FICA NO NÍVEL 1 e 2</span>
+                <span style={{ fontWeight: 600, fontSize: 13.5, marginTop: 4 }}>Placa Principal (MAIN)</span>
+                <span className="m-sub">Tem o chip BD3873FS (volume de 1 dB), reguladores e proteção contra curto/DC (RY2).</span>
+              </div>
+              <div className="metric-tile">
+                <span className="badge badge-muted" style={{ width: 'fit-content' }}>PODE REMOVER</span>
+                <span style={{ fontWeight: 600, fontSize: 13.5, marginTop: 4 }}>CD + Fita + Painel Velho</span>
+                <span className="m-sub">Até 10 placas descartáveis (carrossel 3 CDs, duplo deck, VFD –30 V, teclas oxidadas).</span>
+              </div>
+              <div className="metric-tile">
+                <span className="badge badge-audio" style={{ width: 'fit-content' }}>NOVO CÉREBRO</span>
+                <span style={{ fontWeight: 600, fontSize: 13.5, marginTop: 4 }}>ESP32 + DAC PCM5102A</span>
+                <span className="m-sub">Adiciona Bluetooth/Wi-Fi, controla o BD3873FS em 3,3 V direto e usa fonte isolada 5V/1A.</span>
+              </div>
+            </div>
+          </section>
+
+          {/* Step 2: Choose Your Path */}
+          <section className="glass-card">
+            <div className="card-header">
+              <div>
+                <h3 className="card-title">2. Escolha o seu Caminho (clique para atualizar o 3D e os cálculos)</h3>
+                <p className="card-subtitle">A barra de medição lá em cima mostra o ganho real de cada escolha</p>
+              </div>
+            </div>
+
+            <div className="grid-3">
+              {comparePaths.map((cp) => {
+                const prof = PATH_PROFILES[cp.id];
+                const isSelected = activePath === cp.id;
+                return (
+                  <div
+                    key={cp.id}
+                    onClick={() => onSelectPath(cp.id)}
+                    className="glass-card interactive"
+                    style={{
+                      cursor: 'pointer',
+                      borderColor: isSelected ? 'var(--accent)' : 'var(--border-subtle)',
+                      background: isSelected ? 'var(--accent-soft)' : 'var(--bg-surface-1)',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      justifyContent: 'space-between',
+                      gap: 10,
+                    }}
+                  >
+                    <div>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+                        <span className={`badge ${cp.id === 'level2' ? 'badge-accent' : 'badge-muted'}`}>{cp.tag}</span>
+                        {isSelected && (
+                          <span className="badge badge-ok">
+                            <CheckCircle2 size={11} /> Ativo
+                          </span>
+                        )}
+                      </div>
+                      <h4 className="card-title" style={{ fontSize: 15.5 }}>
+                        {cp.headline}
+                      </h4>
+                      <p style={{ fontSize: 12.5, color: 'var(--text-primary)', marginTop: 6 }}>{cp.simpleDesc}</p>
+                    </div>
+                    <div style={{ fontSize: 11.5, color: 'var(--text-secondary)', borderTop: '1px solid var(--border-subtle)', paddingTop: 8 }}>
+                      <div>Dificuldade: <strong>{cp.difficulty}</strong></div>
+                      <div>Tamanho: <strong>{prof.estimatedVolumeReduction}</strong></div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+
+          {/* Step 3: 7 Thematic Topics (Click to inspect or jump straight to module) */}
+          <section className="glass-card">
+            <div className="card-header">
+              <div>
+                <h3 className="card-title">3. Mapa de Assuntos (clique em qualquer tema para ver detalhes)</h3>
+                <p className="card-subtitle">Tudo filtrado por tema: peças, ESP32, mods para baixo THD, térmica, proteção e defeitos crônicos</p>
+              </div>
+            </div>
+
+            <div className="grid-2">
+              {topicCards.map((node) => (
+                <div
+                  key={node.id}
+                  onClick={() => onSelectNode(node)}
+                  className="glass-card interactive"
+                  style={{
+                    cursor: 'pointer',
+                    background: 'var(--bg-surface-1)',
+                    borderColor: selectedNodeId === node.id ? 'var(--accent)' : 'var(--border-subtle)',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: 8,
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                      <span style={{ width: 9, height: 9, borderRadius: '50%', background: CAT_COLORS[node.category] }} />
+                      <h4 className="card-title" style={{ fontSize: 14.5 }}>
+                        {node.label}
+                      </h4>
+                    </div>
+                    {node.critical && (
+                      <span className="badge badge-danger">
+                        <AlertTriangle size={10} /> Atenção
+                      </span>
+                    )}
+                  </div>
+                  <p style={{ fontSize: 12.5, color: 'var(--text-secondary)' }}>{node.summary}</p>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 2 }}>
+                    <span style={{ fontSize: 11, color: 'var(--text-tertiary)' }}>{node.subtitle}</span>
+                    {node.linkedTab && node.linkedTab !== 'mindmap' && (
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onNavigateTab(node.linkedTab!);
+                        }}
+                        style={{
+                          fontSize: 11.5,
+                          fontWeight: 600,
+                          color: 'var(--accent)',
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: 4,
+                        }}
+                      >
+                        Abrir aba <ArrowRight size={12} />
+                      </button>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </section>
+        </div>
+      </div>
+    );
+  }
+
+  // --- SPATIAL NODE-GRAPH CANVAS MODE ---
   return (
     <div
       ref={containerRef}
       onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}
-      onPointerUp={handlePointerUp}
+      onPointerUp={() => setDragging(false)}
       onWheel={handleWheel}
       onDoubleClick={resetView}
       style={{
@@ -127,18 +339,17 @@ export const MindMapView: React.FC<MindMapViewProps> = ({
         userSelect: 'none',
       }}
     >
-      {/* Top Floating Apple HIG Filter + Search Pill */}
       <div
         className="mind-hud"
         style={{
           position: 'absolute',
-          top: 16,
-          left: 16,
-          right: 16,
+          top: 14,
+          left: 14,
+          right: 14,
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
-          gap: 12,
+          gap: 10,
           flexWrap: 'wrap',
           pointerEvents: 'none',
           zIndex: 15,
@@ -149,16 +360,32 @@ export const MindMapView: React.FC<MindMapViewProps> = ({
             display: 'flex',
             alignItems: 'center',
             gap: 6,
-            padding: 6,
+            padding: 5,
             borderRadius: 'var(--radius-md)',
             background: 'var(--material-panel)',
             backdropFilter: 'blur(20px)',
             border: '1px solid var(--border-subtle)',
-            boxShadow: 'var(--shadow-sm)',
             pointerEvents: 'auto',
             flexWrap: 'wrap',
           }}
         >
+          <button
+            onClick={() => setViewMode('guided')}
+            style={{
+              height: 28,
+              padding: '0 10px',
+              borderRadius: 8,
+              fontSize: 11.5,
+              fontWeight: 600,
+              background: 'var(--accent)',
+              color: 'var(--text-on-accent)',
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 5,
+            }}
+          >
+            <Compass size={13} /> Voltar ao Resumo Fácil
+          </button>
           {MIND_CATEGORIES.map((c) => {
             const active = categoryFilter === c.id;
             return (
@@ -167,13 +394,12 @@ export const MindMapView: React.FC<MindMapViewProps> = ({
                 onClick={() => setCategoryFilter(c.id)}
                 style={{
                   height: 28,
-                  padding: '0 10px',
+                  padding: '0 9px',
                   borderRadius: 8,
                   fontSize: 11.5,
                   fontWeight: active ? 600 : 500,
                   background: active ? 'var(--accent-soft)' : 'transparent',
                   color: active ? 'var(--accent)' : 'var(--text-secondary)',
-                  border: active ? '1px solid var(--accent-border)' : '1px solid transparent',
                 }}
               >
                 {c.label}
@@ -192,7 +418,6 @@ export const MindMapView: React.FC<MindMapViewProps> = ({
             background: 'var(--material-panel)',
             backdropFilter: 'blur(20px)',
             border: '1px solid var(--border-subtle)',
-            boxShadow: 'var(--shadow-sm)',
             pointerEvents: 'auto',
           }}
         >
@@ -201,29 +426,20 @@ export const MindMapView: React.FC<MindMapViewProps> = ({
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Filtrar nós (ex: BD3873FS, THD, RY2...)"
+            placeholder="Buscar nó..."
             style={{
               background: 'transparent',
               border: 'none',
               outline: 'none',
               color: 'var(--text-primary)',
               fontSize: 12,
-              width: 210,
+              width: 170,
               fontFamily: 'inherit',
             }}
           />
-          {query && (
-            <button
-              onClick={() => setQuery('')}
-              style={{ fontSize: 11, color: 'var(--text-secondary)' }}
-            >
-              Limpar
-            </button>
-          )}
         </div>
       </div>
 
-      {/* Spatial Canvas Transform Layer */}
       <div
         style={{
           position: 'absolute',
@@ -234,18 +450,11 @@ export const MindMapView: React.FC<MindMapViewProps> = ({
           transition: dragging ? 'none' : 'transform 220ms var(--ease-spring)',
         }}
       >
-        {/* Curved SVG Edges */}
         <svg
           width="2400"
           height="1600"
           viewBox="-1200 -800 2400 1600"
-          style={{
-            position: 'absolute',
-            left: -1200,
-            top: -800,
-            pointerEvents: 'none',
-            overflow: 'visible',
-          }}
+          style={{ position: 'absolute', left: -1200, top: -800, pointerEvents: 'none', overflow: 'visible' }}
         >
           {MIND_EDGES.map((edge) => {
             const from = nodeMap.get(edge.from);
@@ -269,29 +478,27 @@ export const MindMapView: React.FC<MindMapViewProps> = ({
           })}
         </svg>
 
-        {/* Mind Nodes */}
         {MIND_NODES.map((node) => {
           const isRoot = node.category === 'root';
           const isSelected = selectedNodeId === node.id;
           const isVisible = matchedIds.has(node.id);
           const isActivePathNode = node.linkedPathId === activePath;
-          const accentColor = CAT_COLORS[node.category];
-
           return (
             <div
               key={node.id}
               className="mind-node-card"
               onClick={(e) => {
                 e.stopPropagation();
-                focusNode(node);
+                onSelectNode(node);
+                setPan({ x: -node.x * zoom, y: -node.y * zoom });
               }}
               style={{
                 position: 'absolute',
                 left: node.x,
                 top: node.y,
                 transform: 'translate(-50%, -50%)',
-                width: isRoot ? 290 : 244,
-                padding: isRoot ? '16px 18px' : '12px 14px',
+                width: isRoot ? 280 : 238,
+                padding: isRoot ? '14px 16px' : '11px 13px',
                 borderRadius: isRoot ? 'var(--radius-lg)' : 'var(--radius-md)',
                 background: isRoot ? 'var(--bg-surface-1)' : 'var(--material-card)',
                 backdropFilter: 'blur(20px)',
@@ -305,110 +512,31 @@ export const MindMapView: React.FC<MindMapViewProps> = ({
                 boxShadow: isSelected || isActivePathNode ? 'var(--shadow-lg)' : 'var(--shadow-md)',
                 opacity: isVisible ? 1 : 0.18,
                 cursor: 'pointer',
-                transition:
-                  'opacity 200ms var(--ease-spring), border-color 180ms var(--ease-spring), transform 180ms var(--ease-spring)',
               }}
             >
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6, marginBottom: 4 }}>
-                <span
-                  style={{
-                    width: 8,
-                    height: 8,
-                    borderRadius: '50%',
-                    background: accentColor,
-                    flexShrink: 0,
-                  }}
-                />
-                {node.critical && (
-                  <span className="badge badge-danger" style={{ fontSize: 10 }}>
-                    <AlertTriangle size={10} /> Crítico
-                  </span>
-                )}
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}>
+                <span style={{ width: 8, height: 8, borderRadius: '50%', background: CAT_COLORS[node.category] }} />
                 {isActivePathNode && (
                   <span className="badge badge-accent" style={{ fontSize: 10 }}>
                     <Sparkles size={10} /> Ativo
                   </span>
                 )}
               </div>
-
-              <div
-                className="display"
-                style={{
-                  fontSize: isRoot ? 17 : 13.5,
-                  fontWeight: 600,
-                  color: 'var(--text-primary)',
-                  lineHeight: 1.25,
-                }}
-              >
+              <div className="display" style={{ fontSize: isRoot ? 16.5 : 13.5, fontWeight: 600 }}>
                 {node.label}
               </div>
-              <div
-                style={{
-                  fontSize: 11.5,
-                  color: 'var(--text-secondary)',
-                  marginTop: 3,
-                  lineHeight: 1.35,
-                }}
-              >
-                {node.subtitle}
-              </div>
-
-              {node.linkedPathId && (
-                <button
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onSelectPath(node.linkedPathId!);
-                    onSelectNode(node);
-                  }}
-                  style={{
-                    marginTop: 8,
-                    width: '100%',
-                    padding: '5px 8px',
-                    borderRadius: 6,
-                    fontSize: 11,
-                    fontWeight: 600,
-                    background: isActivePathNode ? 'var(--accent)' : 'var(--material-pill)',
-                    color: isActivePathNode ? 'var(--text-on-accent)' : 'var(--text-primary)',
-                    border: '1px solid var(--border-subtle)',
-                  }}
-                >
-                  {isActivePathNode ? 'Caminho Selecionado' : 'Ativar este Caminho'}
-                </button>
-              )}
+              <div style={{ fontSize: 11.5, color: 'var(--text-secondary)', marginTop: 3 }}>{node.subtitle}</div>
             </div>
           );
         })}
       </div>
 
-      {/* Bottom-Left Help & Zoom Stepper Controls (WCAG 2.5.7 tap alternative + double-click reset) */}
       <div
         className="mind-hud"
         style={{
           position: 'absolute',
-          bottom: 16,
-          left: 16,
-          display: 'flex',
-          alignItems: 'center',
-          gap: 8,
-          padding: '6px 10px',
-          borderRadius: 'var(--radius-md)',
-          background: 'var(--material-panel)',
-          backdropFilter: 'blur(20px)',
-          border: '1px solid var(--border-subtle)',
-          fontSize: 11.5,
-          color: 'var(--text-secondary)',
-          zIndex: 15,
-        }}
-      >
-        <span>Arraste o canvas · Scroll para zoom · Duplo clique centraliza · Clique no nó para inspecionar</span>
-      </div>
-
-      <div
-        className="mind-hud"
-        style={{
-          position: 'absolute',
-          bottom: 16,
-          right: 16,
+          bottom: 14,
+          right: 14,
           display: 'flex',
           alignItems: 'center',
           gap: 4,
@@ -420,48 +548,19 @@ export const MindMapView: React.FC<MindMapViewProps> = ({
           zIndex: 15,
         }}
       >
-        <button
-          className="icon-btn"
-          style={{ width: 30, height: 30 }}
-          onClick={() => setZoom((z) => Math.max(0.42, Number((z - 0.12).toFixed(2))))}
-          title="Diminuir zoom"
-          aria-label="Diminuir zoom"
-        >
+        <button className="icon-btn" style={{ width: 30, height: 30 }} onClick={() => setZoom((z) => Math.max(0.42, Number((z - 0.12).toFixed(2))))}>
           <Minus size={14} />
         </button>
         <span className="mono" style={{ fontSize: 11.5, minWidth: 44, textAlign: 'center' }}>
           {Math.round(zoom * 100)}%
         </span>
-        <button
-          className="icon-btn"
-          style={{ width: 30, height: 30 }}
-          onClick={() => setZoom((z) => Math.min(1.6, Number((z + 0.12).toFixed(2))))}
-          title="Aumentar zoom"
-          aria-label="Aumentar zoom"
-        >
+        <button className="icon-btn" style={{ width: 30, height: 30 }} onClick={() => setZoom((z) => Math.min(1.6, Number((z + 0.12).toFixed(2))))}>
           <Plus size={14} />
         </button>
-        <button
-          className="icon-btn"
-          style={{ width: 30, height: 30 }}
-          onClick={resetView}
-          title="Centralizar mapa"
-          aria-label="Centralizar mapa"
-        >
+        <button className="icon-btn" style={{ width: 30, height: 30 }} onClick={resetView}>
           <RotateCcw size={14} />
         </button>
-        <button
-          className="icon-btn"
-          style={{ width: 30, height: 30 }}
-          onClick={() => {
-            setCategoryFilter('all');
-            setQuery('');
-            setPan({ x: 0, y: 0 });
-            setZoom(0.68);
-          }}
-          title="Ajustar todos os nós"
-          aria-label="Ajustar todos os nós"
-        >
+        <button className="icon-btn" style={{ width: 30, height: 30 }} onClick={() => { setCategoryFilter('all'); setQuery(''); setPan({ x: 0, y: 0 }); setZoom(0.68); }}>
           <Maximize2 size={14} />
         </button>
       </div>
