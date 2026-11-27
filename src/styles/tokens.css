@@ -1,0 +1,143 @@
+/* ==========================================================================
+   T.A.L. v1.2 Visual Identity × Apple Human Interface Guidelines (HIG)
+   - Absolute Black #080808 | Precision White #F2F2F0
+   - Technical Gray #8C8C8C (dark) / #6B6B6B (light)
+   - Accent: Ice #7EE3EA (dark only) / Deep Teal #0D6C74 (light only)
+   - Elevation steps strictly derived from base opacity (#080808 -> #141414 -> #1D1D1D -> #2D2D2D)
+   - Apple HIG materials: vibrancy glass, continuous corners, critically-damped motion
+   ========================================================================== */
+
+:root,
+[data-theme='dark'] {
+  color-scheme: dark;
+
+  /* Core T.A.L. Surfaces */
+  --bg-canvas: #080808;
+  --bg-surface-1: #141414;
+  --bg-surface-2: #1d1d1d;
+  --bg-surface-3: #2d2d2d;
+
+  /* Apple HIG Vibrancy / Translucent Materials */
+  --material-bar: rgba(14, 14, 14, 0.78);
+  --material-panel: rgba(20, 20, 20, 0.82);
+  --material-card: rgba(29, 29, 29, 0.72);
+  --material-popover: rgba(24, 24, 24, 0.92);
+  --material-pill: rgba(255, 255, 255, 0.06);
+  --material-pill-hover: rgba(255, 255, 255, 0.11);
+
+  /* Text */
+  --text-primary: #f2f2f0;
+  --text-secondary: #8c8c8c;
+  --text-tertiary: rgba(242, 242, 240, 0.45);
+  --text-on-accent: #080808;
+
+  /* T.A.L. Accent (Ice — Dark Mode Only) */
+  --accent: #7ee3ea;
+  --accent-soft: rgba(126, 227, 234, 0.14);
+  --accent-border: rgba(126, 227, 234, 0.36);
+
+  /* Hairlines & Separators (Apple HIG precision 1px/0.5px feel) */
+  --border-subtle: rgba(242, 242, 240, 0.08);
+  --border-default: rgba(242, 242, 240, 0.14);
+  --border-strong: rgba(242, 242, 240, 0.24);
+
+  /* Semantic Technical Signal Colors (WCAG AA on dark) */
+  --sig-power: #f59e0b;
+  --sig-power-soft: rgba(245, 158, 11, 0.14);
+  --sig-danger: #ef4444;
+  --sig-danger-soft: rgba(239, 68, 68, 0.15);
+  --sig-ok: #34d399;
+  --sig-ok-soft: rgba(52, 211, 153, 0.14);
+  --sig-digital: #7ee3ea;
+  --sig-audio: #a78bfa;
+  --sig-audio-soft: rgba(167, 139, 250, 0.14);
+
+  /* Shadows */
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.45);
+  --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.52), 0 0 0 1px rgba(242, 242, 240, 0.06);
+  --shadow-lg: 0 20px 48px rgba(0, 0, 0, 0.68), 0 0 0 1px rgba(242, 242, 240, 0.08);
+  --canvas-dot: rgba(242, 242, 240, 0.08);
+}
+
+[data-theme='light'] {
+  color-scheme: light;
+
+  /* Core T.A.L. Surfaces */
+  --bg-canvas: #f2f2f0;
+  --bg-surface-1: #ffffff;
+  --bg-surface-2: #eaeae6;
+  --bg-surface-3: #deded9;
+
+  /* Apple HIG Vibrancy / Translucent Materials */
+  --material-bar: rgba(242, 242, 240, 0.82);
+  --material-panel: rgba(255, 255, 255, 0.84);
+  --material-card: rgba(255, 255, 255, 0.78);
+  --material-popover: rgba(255, 255, 255, 0.94);
+  --material-pill: rgba(8, 8, 8, 0.05);
+  --material-pill-hover: rgba(8, 8, 8, 0.09);
+
+  /* Text */
+  --text-primary: #080808;
+  --text-secondary: #6b6b6b;
+  --text-tertiary: rgba(8, 8, 8, 0.45);
+  --text-on-accent: #f2f2f0;
+
+  /* T.A.L. Accent (Deep Teal — Light Mode Only; Ice forbidden on light) */
+  --accent: #0d6c74;
+  --accent-soft: rgba(13, 108, 116, 0.11);
+  --accent-border: rgba(13, 108, 116, 0.34);
+
+  /* Hairlines */
+  --border-subtle: rgba(8, 8, 8, 0.08);
+  --border-default: rgba(8, 8, 8, 0.14);
+  --border-strong: rgba(8, 8, 8, 0.24);
+
+  /* Semantic Technical Signal Colors (WCAG AA on light) */
+  --sig-power: #b45309;
+  --sig-power-soft: rgba(180, 83, 9, 0.11);
+  --sig-danger: #b91c1c;
+  --sig-danger-soft: rgba(185, 28, 28, 0.11);
+  --sig-ok: #047857;
+  --sig-ok-soft: rgba(4, 120, 87, 0.11);
+  --sig-digital: #0d6c74;
+  --sig-audio: #6d28d9;
+  --sig-audio-soft: rgba(109, 40, 217, 0.11);
+
+  /* Shadows */
+  --shadow-sm: 0 1px 3px rgba(8, 8, 8, 0.08);
+  --shadow-md: 0 8px 24px rgba(8, 8, 8, 0.1), 0 0 0 1px rgba(8, 8, 8, 0.05);
+  --shadow-lg: 0 20px 44px rgba(8, 8, 8, 0.14), 0 0 0 1px rgba(8, 8, 8, 0.06);
+  --canvas-dot: rgba(8, 8, 8, 0.11);
+}
+
+:root {
+  /* Typography */
+  --font-display: 'Space Grotesk', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'SF Pro Text', sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, 'SF Mono', monospace;
+
+  /* T.A.L. 2x Geometric Grid & Radii */
+  --space-1: 6px;
+  --space-2: 12px;
+  --space-3: 18px;
+  --space-4: 24px;
+  --space-6: 36px;
+  --space-8: 48px;
+
+  --radius-sm: 6px;
+  --radius-md: 12px;
+  --radius-lg: 24px;
+  --radius-pill: 9999px;
+
+  /* Apple Critically-Damped Spring Curves (150-300ms decelerating) */
+  --ease-spring-fast: cubic-bezier(0.2, 0.9, 0.25, 1);
+  --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
+  --dur-instant: 120ms;
+  --dur-fast: 200ms;
+  --dur-standard: 280ms;
+
+  /* Layout */
+  --topbar-h: 60px;
+  --subbar-h: 48px;
+  --inspector-w: 384px;
+}
